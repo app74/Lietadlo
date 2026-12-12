@@ -19,40 +19,16 @@ const menuBtn = document.getElementById('menu-btn');
 
 let mode = 'menu', level = 1, i = 0;
 let plane, scene, camera, renderer, clock, terrain; let vx=0, vy=0;
-// Audio engine for aircraft sound simulation
-const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-const engineOscillator = audioContext.createOscillator();
-const engineGainNode = audioContext.createGain();
-const altitudeOscillator = audioContext.createOscillator();
-const altitudeGainNode = audioContext.createGain();
-const windOscillator = audioContext.createOscillator(); // Direction-dependent airflow sound
-const windGainNode = audioContext.createGain();
-
-engineOscillator.type = 'sine';
-engineOscillator.frequency.value = 120; // Base frequency for engine hum
-engineGainNode.gain.value = 0.3; // Engine volume level
-altitudeOscillator.type = 'sine';
-altitudeOscillator.frequency.value = 440; // Altitude direction sound base frequency
-altitudeGainNode.gain.value = 0.2; // Altitude sound volume
-windOscillator.type = 'sawtooth'; // Richer airflow timbre
-windOscillator.frequency.value = 90; // Base airflow frequency
-windGainNode.gain.value = 0.12; // Airflow volume level
-
-engineOscillator.connect(engineGainNode);
-engineGainNode.connect(audioContext.destination);
-altitudeOscillator.connect(altitudeGainNode);
-altitudeGainNode.connect(audioContext.destination);
-windOscillator.connect(windGainNode);
-windGainNode.connect(audioContext.destination);
-
-engineOscillator.start();
-altitudeOscillator.start();
-windOscillator.start();
-// Browser suspends AudioContext until a user gesture; resume on first interaction.
-function resumeAudio(){ if(audioContext.state==='suspended') audioContext.resume().catch(()=>{}); }
-startBtn.addEventListener('pointerdown', resumeAudio);
-retryBtn.addEventListener('pointerdown', resumeAudio);
-document.addEventListener('keydown', resumeAudio);
+// Real recorded jet engine sample (soundcamp.org field recording, "OggS" verified)
+const engineSound = new Audio('./airplane-engine.ogg');
+engineSound.loop = true;
+engineSound.volume = 0.55;
+engineSound.playbackRate = 1.0;
+// Browsers block autoplay until a user gesture; start the engine on first interaction.
+function startEngineSound(){ if(engineSound.paused) engineSound.play().catch(()=>{}); }
+startBtn.addEventListener('pointerdown', startEngineSound);
+retryBtn.addEventListener('pointerdown', startEngineSound);
+document.addEventListener('keydown', startEngineSound);
 let keys = {}, gates = [], checkpoints = [], health = 3, immunity = 0;
 let progress = 0, finishZ = 1040, lastTime = 0, paused = false; // Longer route for landscape photo effect
 
@@ -237,19 +213,16 @@ function update(dt) {
   plane.rotation.z=-vx*.015; plane.rotation.x=-vy*.009;
   plane.position.y = Math.min(plane.position.y, 105); // Higher ceiling for landscape photo effect
 
-  // Audio simulation: altitude/direction sound changes based on movement
+  // Real engine sound: pitch/tempo and volume shift with altitude, direction and boost
   const currentAltitude = plane.position.y / 105; // Normalize altitude to 0-1 range
   const directionSpeed = Math.abs(vx) + Math.abs(vy); // Combined horizontal/vertical speed
-  
-  // Engine frequency varies with speed boost
-  engineOscillator.frequency.value = (keys['Space']||mouseBoost) ? 160 : 120;
-  
-  // Altitude sound frequency changes with altitude and direction
-  altitudeOscillator.frequency.value = 440 + currentAltitude * 80 + directionSpeed * 3;
-  
-  // Gain modulation for more realistic sound simulation
-  engineGainNode.gain.value = Math.min(0.5, 0.3 + (keys['Space']||mouseBoost)*0.2);
-  altitudeGainNode.gain.value = Math.min(0.4, 0.2 + currentAltitude*0.15);
+  const boost = !!(keys['Space']||mouseBoost);
+
+  // playbackRate shifts engine pitch/tempo: higher altitude, faster direction, boost rev the engine up
+  engineSound.playbackRate = Math.max(0.7, Math.min(1.5, 1.0 + currentAltitude * 0.25 + directionSpeed * 0.03 + (boost ? 0.25 : 0)));
+
+  // Volume swells with altitude and boost for a more realistic engine roar
+  engineSound.volume = Math.min(0.8, 0.55 + currentAltitude * 0.12 + (boost ? 0.1 : 0));
 
   const r = routes[i];
   const cx = center(plane.position.z, i);
