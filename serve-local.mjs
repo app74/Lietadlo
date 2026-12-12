@@ -11,7 +11,7 @@ const types = {
   '.txt':'text/plain; charset=utf-8', '.json':'application/json',
   '.svg':'image/svg+xml', '.png':'image/png', '.webp':'image/webp',
   '.jpg':'image/jpeg', '.jpeg':'image/jpeg', '.glb':'model/gltf-binary',
-  '.gltf':'model/gltf+json', '.ogg':'audio/ogg', '.wav':'audio/wav'
+  '.gltf':'model/gltf+json', '.ogg':'audio/ogg', '.wav':'audio/wav', '.mp3':'audio/mpeg'
 };
 const isInside = path => {
   const rel = relative(root, path);

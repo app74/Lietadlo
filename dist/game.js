@@ -19,16 +19,45 @@ const menuBtn = document.getElementById('menu-btn');
 
 let mode = 'menu', level = 1, i = 0;
 let plane, scene, camera, renderer, clock, terrain; let vx=0, vy=0;
-// Real recorded jet engine sample (soundcamp.org field recording, "OggS" verified)
-const engineSound = new Audio('./airplane-engine.ogg');
-engineSound.loop = true;
-engineSound.volume = 0.55;
-engineSound.playbackRate = 1.0;
-// Browsers block autoplay until a user gesture; start the engine on first interaction.
-function startEngineSound(){ if(engineSound.paused) engineSound.play().catch(()=>{}); }
-startBtn.addEventListener('pointerdown', startEngineSound);
-retryBtn.addEventListener('pointerdown', startEngineSound);
-document.addEventListener('keydown', startEngineSound);
+// Real recorded jet engine sample (casper.tw "Jet Engine Idle Whine", natural MP3) via Web Audio buffer for smooth looping.
+const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+let engineBuffer = null, engineSource = null, engineGain = null;
+// Fetch the engine sample and decode it into a buffer once.
+fetch('./engine-idle.mp3').then(r => r.arrayBuffer()).then(b => audioContext.decodeAudioData(b)).then(buf => { engineBuffer = buf; }).catch(() => {});
+// Browsers block autoplay until a user gesture; start the engine loop on first interaction.
+function startEngineLoop() {
+  if (engineSource) return;
+  if (!engineBuffer) return;
+  engineGain = audioContext.createGain(); engineGain.gain.value = 0.55;
+  engineGain.connect(audioContext.destination);
+  engineSource = audioContext.createBufferSource();
+  engineSource.buffer = engineBuffer; engineSource.loop = true; engineSource.playbackRate.value = 1.0;
+  engineSource.connect(engineGain); engineSource.start();
+}
+startBtn.addEventListener('pointerdown', startEngineLoop);
+retryBtn.addEventListener('pointerdown', startEngineLoop);
+document.addEventListener('keydown', startEngineLoop);
+// Success/failure cues: short synthesized chimes via Web Audio oscillators.
+function playSuccess() {
+  const o = audioContext.createOscillator(), g = audioContext.createGain();
+  o.type = 'sine'; o.frequency.value = 520; g.gain.value = 0.3;
+  o.connect(g); g.connect(audioContext.destination);
+  o.frequency.setValueAtTime(520, audioContext.currentTime);
+  o.frequency.linearRampToValueAtTime(780, audioContext.currentTime + 0.18);
+  g.gain.setValueAtTime(0.3, audioContext.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.3);
+  o.start(); o.stop(audioContext.currentTime + 0.32);
+}
+function playFail() {
+  const o = audioContext.createOscillator(), g = audioContext.createGain();
+  o.type = 'sawtooth'; o.frequency.value = 220; g.gain.value = 0.28;
+  o.connect(g); g.connect(audioContext.destination);
+  o.frequency.setValueAtTime(220, audioContext.currentTime);
+  o.frequency.linearRampToValueAtTime(110, audioContext.currentTime + 0.22);
+  g.gain.setValueAtTime(0.28, audioContext.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.35);
+  o.start(); o.stop(audioContext.currentTime + 0.38);
+}
 let keys = {}, gates = [], checkpoints = [], health = 3, immunity = 0;
 let progress = 0, finishZ = 1040, lastTime = 0, paused = false; // Longer route for landscape photo effect
 
@@ -193,7 +222,7 @@ function checkGates() {
       const dx = plane.position.x - cp.x;
       const dy = plane.position.y - cp.y;
       const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist < 19) { cp.checked = true; gates[n].ring.visible=false; } else { gates[n].ring.material.color.setHex(0x837d79); gates[n].ring.material.emissiveIntensity=.12; } // Brighter failed gate color for landscape photo effect
+      if (dist < 19) { cp.checked = true; gates[n].ring.visible=false; playSuccess(); } else { gates[n].ring.material.color.setHex(0x837d79); gates[n].ring.material.emissiveIntensity=.12; playFail(); } // Brighter failed gate color for landscape photo effect
     }
   }
 }
@@ -213,16 +242,16 @@ function update(dt) {
   plane.rotation.z=-vx*.015; plane.rotation.x=-vy*.009;
   plane.position.y = Math.min(plane.position.y, 105); // Higher ceiling for landscape photo effect
 
-  // Real engine sound: pitch/tempo and volume shift with altitude, direction and boost
+  // Real engine sound: pitch/tempo and volume shift with altitude, direction and boost (Web Audio BufferSource)
   const currentAltitude = plane.position.y / 105; // Normalize altitude to 0-1 range
   const directionSpeed = Math.abs(vx) + Math.abs(vy); // Combined horizontal/vertical speed
   const boost = !!(keys['Space']||mouseBoost);
 
   // playbackRate shifts engine pitch/tempo: higher altitude, faster direction, boost rev the engine up
-  engineSound.playbackRate = Math.max(0.7, Math.min(1.5, 1.0 + currentAltitude * 0.25 + directionSpeed * 0.03 + (boost ? 0.25 : 0)));
+  if (engineSource) engineSource.playbackRate.value = Math.max(0.7, Math.min(1.5, 1.0 + currentAltitude * 0.25 + directionSpeed * 0.03 + (boost ? 0.25 : 0)));
 
-  // Volume swells with altitude and boost for a more realistic engine roar
-  engineSound.volume = Math.min(0.8, 0.55 + currentAltitude * 0.12 + (boost ? 0.1 : 0));
+  // Gain swells with altitude and boost for a more realistic engine roar
+  if (engineGain) engineGain.gain.value = Math.min(0.8, 0.55 + currentAltitude * 0.12 + (boost ? 0.1 : 0));
 
   const r = routes[i];
   const cx = center(plane.position.z, i);
@@ -251,7 +280,7 @@ function animate() {
   renderer.render(scene, camera);
 }
 
-function togglePause(){if(mode!=='play')return; paused=!paused; keys={}; pauseBtn.textContent=paused?'POKRAČOVAŤ':'PAUZA'; document.body.dataset.mode=paused?'paused':'play'; mouse.reset();}
+function togglePause(){if(mode!=='play')return; paused=!paused; keys={}; pauseBtn.textContent=paused?'POKRAČOVAŤ':'PAUZA'; document.body.dataset.mode=paused?'paused':'play'; mouse.reset(); if(engineGain) engineGain.gain.value=paused?0:0.55;}
 const selectors=[...document.querySelectorAll('.level-buttons button[data-level]')];
 function selectLevel(n){level=n; for(const b of selectors){const j=Number(b.dataset.level); b.setAttribute('aria-pressed',j===n); b.innerHTML='<b>0'+j+'</b><span>'+routes[j-1].name+'</span>'; }
   document.getElementById('route-target').textContent='Cieľ: aspoň '+Math.ceil(12*.6)+' z 12 brán.'; // Fixed target for single route
