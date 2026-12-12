@@ -25,14 +25,11 @@ export function setupMouseControl(canvas, options) {
     hasMoved=false;
     if (!enabled) {
       lastX = 0; lastY = 0;
-      releaseBoost();
     }
     sync();
   });
 
-  function releaseBoost() {
-    options.onBoost(false);
-  }
+  function releaseBoost() {/* no-op: left mouse now fires */}
 
   function ramp(v) {
     const dz = 0.08, full = 0.35;
@@ -53,7 +50,6 @@ export function setupMouseControl(canvas, options) {
     const flying = options.isFlying();
     reticle.style.display = enabled && flying && hasMoved ? '' : 'none';
     center.style.display = enabled && flying ? '' : 'none';
-    if (!enabled || !flying) releaseBoost();
   }
 
   canvas.addEventListener('pointermove', (e) => {
@@ -73,10 +69,10 @@ export function setupMouseControl(canvas, options) {
   canvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'mouse' || e.button !== 0) return;
     if (!enabled || !options.isFlying()) return;
-    options.onBoost(true);
+    options.onFire();
   });
 
-  window.addEventListener('pointerup', (e) => {if(e.pointerType==='mouse' && e.button===0) releaseBoost();});
+  window.addEventListener('pointerup', (e) => {/* left mouse now fires, no boost to release */});
   canvas.addEventListener('pointercancel', reset);
 
   window.addEventListener('blur', () => {
@@ -99,7 +95,6 @@ export function setupMouseControl(canvas, options) {
 
   function reset() {
     lastX = 0; lastY = 0; hasMoved=false;
-    options.onBoost(false);
     sync();
   }
 
