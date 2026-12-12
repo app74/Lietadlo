@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Let kaňonom — 3D hra</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="game-container"></div>
+    
+    <!-- HUD Interface -->
+    <div id="hud">
+        <div class="hud-panel">
+            <span class="label">TRASA</span>
+            <span id="level-display">1</span>
+        </div>
+        <div class="hud-panel">
+            <span class="label">BRÁNY</span>
+            <span id="gates-display">0/8</span>
+        </div>
+        <div class="hud-panel">
+            <span class="label">TRUP</span>
+            <span id="health-display">100%</span>
+        </div>
+    </div>
+
+    <!-- Menu Overlay -->
+    <div id="menu-overlay" style="display:none;">
+        <div class="kicker">LETOVÁ SÉRIA / 1 TRASA</div><h1>LET<br><em>KAŇONOM.</em></h1>
+        <p>Preleť kontrolnými bránami, vyhni sa skalám a zvladni jednu trasu.</p>
+        
+        <div class="level-buttons">
+            <button data-level="1">Level 1 - Začiatok</button>
+            <button data-level="2">Level 2 - Rieka</button>
+            <button data-level="3">Level 3 - Skalný Pass</button>
+            <button data-level="4">Level 4 - Hľboký Kaňon</button>
+            <button data-level="5">Level 5 - Finále</button>
+        </div>
+        
+        <p id="route-target"></p><button id="start-btn">ŠTART</button>
+    </div>
+
+    <!-- Pause/Crash/Success States -->
+    <div id="state-overlay" style="display:none;">
+        <div class="overlay-content">
+            <h2 id="state-message"></h2>
+            <button id="retry-btn">Znova</button>
+            <button id="next-btn">Ďalšia trasa</button>
+            <button id="menu-btn">Výber trasy</button>
+        </div>
+    </div>
+
+    <!-- Controls Info -->
+    <div class="controls-info">
+        <p>WASD / šípky / myš · riadenie &nbsp; / &nbsp; medzera / ľavé tlačidlo · zrýchlenie &nbsp; / &nbsp; P · pauza</p>
+        
+    </div>
+
+    <script type="module" src="game.js"></script>
+</body>
+</html>

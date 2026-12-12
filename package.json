@@ -1,0 +1,7 @@
+{
+  "type": "module",
+  "scripts": {
+    "start": "node serve-local.mjs",
+    "test": "node qa-sim.mjs && node qa-terrain.mjs"
+  }
+}
